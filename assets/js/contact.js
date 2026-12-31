@@ -5,40 +5,42 @@
   const btn=form.querySelector('.send-btn'), out=document.getElementById('formMsg'), box=document.getElementById('captcha');
   const say=m=>{out.textContent=m;out.classList.toggle('show',!!m);};
   const NO_CHECK='The spam check could not load. Please turn off your ad blocker, or email contact@ivascumusic.com.';
-  let token='', widget=null, broken=false;
-  const resetCheck=()=>{token='';if(widget!==null)window.turnstile.reset(widget);};
+  const CHECKING='One quick check, then your message sends itself.';
+  let token='', widget=null, waiting=false;     // waiting = Send was pressed, check still running
 
-  if(SITE_KEY&&box){
-    box.hidden=false;
-    window.onTurnstileReady=()=>{
-      widget=window.turnstile.render(box,{
-        sitekey:SITE_KEY,
-        theme:'light',
-        size:box.clientWidth<300?'compact':'flexible',
-        callback:t=>{token=t;broken=false;if(out.dataset.check){delete out.dataset.check;say('');}},
-        'expired-callback':()=>{token='';},
-        'error-callback':()=>{token='';broken=true;return true;}
-      });
-    };
+  /* The check only appears after Send is pressed, and the message goes out as soon as it passes. */
+  const clearCheck=()=>{token='';waiting=false;if(widget!==null){window.turnstile.remove(widget);widget=null;}box.hidden=true;};
+  const checkFailed=()=>{token='';if(waiting)say(NO_CHECK);return true;};
+  const renderCheck=()=>{
+    if(!waiting||widget!==null)return;
+    widget=window.turnstile.render(box,{
+      sitekey:SITE_KEY,
+      theme:'light',
+      size:box.clientWidth<300?'compact':'flexible',
+      callback:t=>{token=t;if(waiting){waiting=false;send();}},
+      'expired-callback':()=>{token='';},
+      'error-callback':checkFailed
+    });
+  };
+  const startCheck=()=>{
+    waiting=true;box.hidden=false;say(CHECKING);
+    box.scrollIntoView({block:'center',behavior:'smooth'});
+    if(window.turnstile){renderCheck();return;}
+    if(document.getElementById('turnstileJs'))return;             // already loading
+    window.onTurnstileReady=renderCheck;
     const s=document.createElement('script');
+    s.id='turnstileJs';s.async=true;
     s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileReady';
-    s.async=true;
-    s.onerror=()=>{broken=true;box.hidden=true;};
+    s.onerror=()=>{s.remove();checkFailed();waiting=false;box.hidden=true;};
     document.head.appendChild(s);
-  }
+  };
 
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();
-    delete out.dataset.check;
+  const send=async()=>{
     const name=form.name.value.trim(), email=form.email.value.trim(), message=form.message.value.trim();
     if(!name||!email||!message){say('Please fill in your name, email and message.');return;}
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){say('That email address doesn’t look right.');form.email.focus();return;}
     if(form._gotcha.value)return;                // filled in by bots only
-    if(SITE_KEY&&!token){
-      if(broken)say(NO_CHECK);
-      else{out.dataset.check='1';say('Please complete the check above, then send again.');}
-      return;
-    }
+    if(SITE_KEY&&box&&!token){startCheck();return;}
     say('');
     btn.disabled=true;btn.textContent='Sending…';
     try{
@@ -52,7 +54,8 @@
     }catch(err){
       say('The message could not be sent. Please try again, or email contact@ivascumusic.com.');
     }
-    resetCheck();                                // each check only works once
+    if(box)clearCheck();                         // each check only works once
     btn.disabled=false;btn.textContent='Send message';
-  });
+  };
+  form.addEventListener('submit',e=>{e.preventDefault();if(!btn.disabled)send();});
 })();
