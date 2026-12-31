@@ -296,6 +296,7 @@ img{max-width:100%}
 .track-name{overflow-wrap:anywhere}
 .track-duration{font-variant-numeric:tabular-nums}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.captcha{margin-top:1.5rem;min-height:65px;filter:grayscale(1)}
 .form-msg{display:none;margin-top:1rem;font-size:10px;letter-spacing:0.2em;line-height:1.7;text-transform:uppercase;color:var(--bur);padding:1rem;
   background:rgba(25,25,25,0.06);border-radius:8px;border:0.5px solid rgba(25,25,25,0.15);font-weight:500}
 .form-msg.show{display:block}
